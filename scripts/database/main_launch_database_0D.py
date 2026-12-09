@@ -14,7 +14,7 @@ from Database.Tools_0D import Sim0D, Processing_0D_ref, Processing_0D_data, Laun
 start_simu = time.time()
 main_path = os.getcwd()
 
-Name_Folder = "0D_LUC"
+Name_Folder = "NEW_DTB_3"
 launch = True  # Launch Simulation
 save = True # Save into CSV 
 #################
@@ -23,12 +23,12 @@ save = True # Save into CSV
 
 fuel1 = "NH3"
 fuel2 = "H2"
-oxidizer = "O2:0.21, N2:0.79, AR : 0.01"
+oxidizer = "O2:0.21, N2:0.78, AR : 0.01"
 
 Detailed_file = "./data/detailed.yaml"
 Name_Ref = "Detailed"
-Reduced_file = "./MECH_ORION/140_ORCH.yaml"
-Name_Data = "140_ORCH"
+Reduced_file = "./data/reduced.yaml"#"./AEDML_ALLSPECIES_POP100_GEN_500/mech/Mech_gen_100.yaml"
+Name_Data = "Reduced"
 
 gas_det = ct.Solution(Detailed_file)
 gas_red = ct.Solution(Reduced_file)
@@ -37,8 +37,8 @@ _gas_red_copy = ct.Solution(Reduced_file)
 
 Path = Create_directory(main_path,Name_Folder)
 pressure_0D = np.linspace(1,1,1).tolist()
-temperature_0D = np.linspace(1300,1300,1).tolist()
-phi_0D = [0.5,1.5,6,13]
+temperature_0D = [1000,1200,1400]
+phi_0D = [0.8,1,1.2]
 mixture_0D =np.linspace(0.85,0.85,1).tolist()
 
 tmax = 0.1
@@ -68,3 +68,5 @@ else :
     List_Ref = glob.glob(os.path.join(Path,f"{Name_Ref}/*.csv"))
     List_Data = glob.glob(os.path.join(Path,f"{Name_Data}/*.csv"))
     Processing_Ref2,Processing_Data2 = Launch_processing_0D_csv(List_Ref,List_Data,case_0D,length,Name_Ref,Name_Data,Path,save)
+    Processing_Ref2.to_csv(os.path.join(Path, f"Processing2_{Name_Data}.csv"))
+    Processing_Data2.to_csv(os.path.join(Path, f"Processing_{Name_Data}.csv"))
