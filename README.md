@@ -8,38 +8,32 @@
 - **1D Counterflow Diffusion Flame**
 
 The tool automatically compares two chemical kinetic mechanisms by simulating each case, processing the results, and computing differences using various fitness functions.
-It can also optimize a reduced scheme with a genetic algorithm ln a selected canonical case
+It can also optimize a reduced scheme with a genetic algorithm in a selected canonical case
 
 ---
 
 ## 📁 Project Structure
 
 ```
-project/
-│
-├── data/
-│   ├── detailed.yaml         # Detailed mechanism
-│   └── reduced.yaml          # Reduced mechanism
-│
+Automated_Reduced/
+├── data/                  # Mechanisms: detailed, reduced, STEC_A/B (.yaml) + CHEMKIN files (.dat)
 ├── src/
-│   ├── Database/             # Tools to simulate and process the data
-│   ├── Fitness/              # Tools to compute fitness metrics from processed data
-│   └── GA/                   # Tools to optimize a reduced scheme 
-│
-├── script/
-│   ├── main_launch_database_0D.py       # Launch 0D simulations
-│   ├── main_launch_database_1DPMX.py    # Launch 1D premixed flame simulations
-│   ├── main_launch_database_1DCF.py     # Launch 1D counterflow flame simulations
-│   └── main_calculate_fitness_0D.py     # Calculate fitness for 0D simulations
-│
-├── script_GA/
-│   ├── main_launch_GA_*.py       # Launch Genetic Algorithm
-│   ├── 00_VISU_AED.py            # Visualisation of Absolute Error distribution for different optimization
-│   ├── 00_VISU_FIT.py            # Visualisation of fitness function
-│   └── 00_VISU_0D.py             # Visualisation of 0D reactor at selected generation
-│
-└── README.md
+│   ├── Database/          # Simulate and process 0D / 1D cases
+│   ├── Fitness/           # Fitness metrics: AED, AED_ML, ORCH, PMO, Brookesia, EEM, OPTISMOKE, Pearson
+│   └── GA/                # Genetic algorithm (MPI)
+├── scripts/
+│   ├── database/          # Launch 0D / 1DPMX / 1DCF databases, compute 0D fitness
+│   ├── GA/                # main_launch_GA.py + configs.py (one named config per optimisation)
+│   └── jobs/              # SLURM job script
+├── postpro/
+│   ├── database/          # Database analysis (heatmaps, bar plots, Pearson, profiles...)
+│   ├── GA/                # Fitness history of a GA run
+│   └── article2/          # Article 2 analysis (fitness comparison, species proportion...)
+├── notebook/              # Visualisation notebooks (article1/: notebooks + data of article 1)
+└── requirements.txt
 ```
+
+All scripts are meant to be run from the repository root.
 
 ---
 
@@ -48,7 +42,7 @@ project/
 Install required dependencies:
 
 ```bash
-pip install -r rq.txt
+pip install -r requirements.txt
 ```
 
 ---
@@ -69,7 +63,7 @@ You can also enable CSV export for both raw Cantera simulation results and proce
 To launch 0D homogeneous reactor simulations:
 
 ```bash
-python script/main_launch_database_0D.py
+python scripts/database/main_launch_database_0D.py
 ```
 
 ### Input parameters:
@@ -86,7 +80,7 @@ python script/main_launch_database_0D.py
 To launch premixed flame simulations:
 
 ```bash
-python script/main_launch_database_1DPMX.py
+python scripts/database/main_launch_database_1DPMX.py
 ```
 
 ### Input parameters:
@@ -103,7 +97,7 @@ python script/main_launch_database_1DPMX.py
 To launch counterflow diffusion flame simulations:
 
 ```bash
-python script/main_launch_database_1DCF.py
+python scripts/database/main_launch_database_1DCF.py
 ```
 
 ### Input parameters:
@@ -122,60 +116,46 @@ This project performs automatic optimization of a reduced chemical mechanism for
 The evaluation is parallelized with MPI (mpi4py) to speed up the population assessment.
 
 ```bash
-mpirun -n 4 python bazar/main_launch_GA.py
+python scripts/GA/main_launch_GA.py --list                       # available configs
+mpirun -n 4 python scripts/GA/main_launch_GA.py TEST             # quick local test
+mpirun -n 64 python scripts/GA/main_launch_GA.py ABS_A --out /scratch/OPTIM/ABS_A
+python scripts/GA/main_launch_GA.py ABS_A --restart              # restart from last population
 ```
 
-## 🧠 Launcher Script (main_launch_GA.py)
+On a SLURM cluster:
 
-This script sets all the simulation and GA parameters, then calls Launch_GA() from main_GA.py.
-- Key parameters:
+```bash
+sbatch -J GA_ABS_A scripts/jobs/job_GA.sh ABS_A /scratch/OPTIM/ARTICLE2/ABS_A
+```
 
-    - Name_Folder: output folder name.
+## 🧠 Configurations (`scripts/GA/configs.py`)
 
-    - Fitness: fitness function to use (e.g., Calculate_AED, Calculate_PMO, etc.).
-        - Type Fit : 
-            - Use 'Mini' for AED, PMO, ORCh 
-            - Use 'Maxi' for Brookesia (Mean or Max)
+`DEFAULTS` holds the common parameters, each entry of `CONFIGS` only overrides what changes.
+To add an optimisation, add one entry to `CONFIGS`.
 
-    - input_fitness: list of species to compare between mechanisms. If empty ([]), all species in the reduced mechanism are used.
+| Config | Fitness | Start mechanism | Notes |
+|---|---|---|---|
+| `AED`, `AED_LOG`, `AED_NORM`, `AED_ML` | Absolute error distribution | STEC_B | |
+| `RELATIVE`, `RELATIVE_LOG` | Relative error, all weights = 1 | STEC_B | |
+| `BROOKESIA_MEAN`, `BROOKESIA_MAX` | Brookesia (maximised) | reduced | Luc cases, 3500 gen |
+| `ORCH`, `ORCH_LOG`, `ORCH_COEF1`, `ORCH_COEF1_LOG` | ORCh | reduced | Luc cases, 4000 gen |
+| `ABS_A/B`, `RE_A/B`, `OS_A/B` | EEM ABS / RE / OPTISMOKE | A = reduced, B = STEC_B | Article 2 |
+| `TEST` | AED_ML | reduced | 10 individuals, 10 generations |
 
-    - Cantera files:
+### Parameters
 
-        - Detailed_file: path to the detailed mechanism .yaml file.
-
-        - Reduced_file: path to the reduced mechanism .yaml file.
-
-    - Combustion setup:
-
-        - fuel1, fuel2: fuel names (e.g., "NH3", "H2").
-
-        - oxidizer: oxidizer mixture string (e.g., "O2:0.21, N2:0.79, AR:0.01").
-
-    - 0D Simulation:
-
-        - tmax: end time in seconds.
-
-        - dt: time step.
-
-        - length: Number of datapoint of each simulation 
-
-        - cases_0D: test cases generated via generate_test_cases_bifuel.
-
-    - GA Parameters:
-
-        - pop_size: population size.
-
-        - ngen: number of generations.
-
-        - elitism_size: number of elite individuals preserved each generation.
-
-        - cxpb, mutpb: crossover and mutation probabilities.
-
-    - Restart: if True, loads an existing population for continuation.
-
-    - Hardcoded : 
-        - Bounds : +- 10% from the Reduced values 
-        - Gaussian mutation : mu:0, sigma:1 , indpb:0.1
-        - Tournament size : 3
-        - Blend : 0.5
-         
+- **fitness / input**: fitness function and its input
+    - list of species for AED, AED_ML, PMO, Brookesia (empty list = all species)
+    - dict of species weights for ORCh / relative error
+    - `{"species", "do_log", "norm_type"}` for EEM (ABS, RE, RMSE, IE, RE_A, OPTISMOKE)
+- **type_fit**: `Mini` for AED, PMO, ORCh, EEM / `Maxi` for Brookesia
+- **detailed / reduced**: mechanism files in `data/`
+- **fuel1, fuel2, oxidizer**: e.g. `NH3`, `H2`, `O2:0.21, N2:0.78, AR:0.01`
+- **0D**: `tmax`, `dt`, `length` (points per simulation), `pressure`, `temperature`, `phi`, `mixture`
+- **GA**: `pop_size`, `ngen`, `elitism` (fraction of the population), `cxpb`, `mutpb`
+- **Hardcoded** in `src/GA/main_GA.py`:
+    - Bounds: ±10% of the reduced mechanism values
+    - Gaussian mutation: mu = 0, sigma = 1, indpb = 0.1
+    - Tournament size: 3
+    - Blend: 0.5
+    - Random seed: 1234 + MPI rank (`--seed` to change it)
