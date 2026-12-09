@@ -4,7 +4,7 @@ import sys
 import glob 
 import numpy as np 
 import cantera as ct 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'src')))
 
 
 from Database.utils import generate_test_cases_bifuel, Create_directory
