@@ -3,7 +3,7 @@ import cantera as ct
 import pandas as pd 
 import os
 from scipy.interpolate import interp1d
-from scipy.integrate import cumtrapz
+from scipy.integrate import cumulative_trapezoid
 from .utils import Create_directory, concat_csv_list
 
 
@@ -172,7 +172,7 @@ def Generate_common_grid(grid,temp,lenght) :
     
     gradient = np.abs(np.gradient(temp,grid))
     density =  gradient / np.trapz(gradient,grid)
-    F = cumtrapz(density,grid,initial=0)
+    F = cumulative_trapezoid(density, grid, initial=0)
     inv_cdf = interp1d( F,grid)
     x_vals = np.linspace(0,F[-1],lenght)
     return inv_cdf(x_vals)
