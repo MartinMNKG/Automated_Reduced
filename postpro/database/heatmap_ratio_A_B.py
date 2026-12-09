@@ -12,8 +12,9 @@ from matplotlib.lines import Line2D
 import matplotlib.colors as mcolors
 import matplotlib.patches as mpatches
 from matplotlib.table import Table
+import matplotlib as mpl
 import sys
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'src')))
 from Fitness.EEM import RE,ABS,RMSE,RE_A,_preprocess_data
 
 def make_label(err_name, do_log=False, norm_type=None):
@@ -60,7 +61,7 @@ transformations = {
     "log_std":   {"do_log": True,  "norm_type": "standard"},
     "log_mm":    {"do_log": True,  "norm_type": "minmax"},
 }
-F_obj = {"RE_A": RE_A, "ABS": ABS, "RMSE": RMSE}
+F_obj = {"RE_A":RE_A,"ABS": ABS, "RMSE": RMSE}
 i = 0 
 
 for t_name, params in transformations.items():
@@ -73,20 +74,25 @@ for t_name, params in transformations.items():
                   flag_output=True,
                   do_log=params["do_log"],
                   norm_type=params["norm_type"])
-        Err_A = Err_A[input_fitness].sum()
- 
         
-    
         Err_B = F(REF.copy(), RED_B.copy(), input_fitness,
-                  flag_output=True,
-                  do_log=params["do_log"],
-                  norm_type=params["norm_type"])
+            flag_output=True,
+            do_log=params["do_log"],
+            norm_type=params["norm_type"])
+        
+        
+        Err_A = Err_A[input_fitness].sum()
         Err_B = Err_B[input_fitness].sum()
         
         ratio = Err_B[input_fitness].values / Err_A[input_fitness].values
-    
-        
-        total.append(Err_B[input_fitness].sum()/Err_A[input_fitness].sum())
+
+        total.append(F(REF.copy(), RED_B.copy(), input_fitness,
+                  flag_output=False,
+                  do_log=params["do_log"],
+                  norm_type=params["norm_type"])/F(REF.copy(), RED_A.copy(), input_fitness,
+                  flag_output=False,
+                  do_log=params["do_log"],
+                  norm_type=params["norm_type"]))
         ratio_dict[fname] = ratio
         labels_y.append(make_label(fname,
                                    do_log=params["do_log"],
@@ -101,7 +107,7 @@ for t_name, params in transformations.items():
                      annot_kws={"size": 9}, center=1, vmin=0, vmax=2)
     plt.xticks(rotation=45)
     cbar = ax.collections[0].colorbar  # la colorbar créée par seaborn
-    cbar.set_label(r"$\epsilon(B)/\epsilon(A)$")  # ton nom ici
+    cbar.set_label(r"$EEM(Y_i^B)/EEM(Y_i^A)$")  # ton nom ici
     
     # Ajouter une ligne verticale pour séparer la dernière espèce de Total
     n_species = len(input_fitness)
@@ -126,17 +132,24 @@ input_fitness = ['Y_NH3', 'Y_H2', 'Y_O2', 'Y_H2O', 'Y_NO', 'Y_NO2', 'Y_N2O',  'Y
 
 
 transformations = {
-    # "Normal":    {"do_log": None,"norm_type" : None},
     "log":       {"do_log": True, "norm_type": None},
-    "std":       {"do_log": None, "norm_type": "standard"},
     "mm":        {"do_log": None, "norm_type": "minmax"},
-    "log_std":   {"do_log": True,  "norm_type": "standard"},
     "log_mm":    {"do_log": True,  "norm_type": "minmax"},
 }
 
 T_values = REF["T_Init"].unique() 
 ER_values = REF["Phi_Init"].unique() 
-species = "Y_NO"
+species = "Y_NNH"
+
+print(REF[species].max())
+print(REF[species].min())
+
+print(RED_A[species].max())
+print(RED_A[species].min())
+
+print(RED_B[species].max())
+print(RED_B[species].min())
+
 os.makedirs(f"heatmap/Profile/{species}",exist_ok=True)
 
 results = {}
@@ -209,9 +222,9 @@ for T in T_values:
             if T == 1000 : 
                 ax1.set_xlim([0,0.04])
             elif T ==1200 : 
-                ax1.set_xlim([0,0.0025])
+                ax1.set_xlim([0.0001,0.0025])
             elif T == 1400 : 
-                ax1.set_xlim([0,0.0007])
+                ax1.set_xlim([0.0003,0.001])
             if idx == n_transfo-1:
                 ax1.set_xlabel("Time")
             if idx==0: ax1.legend()
@@ -224,26 +237,36 @@ for T in T_values:
                 [f"{loc_A_abs:.3f}", f"{loc_B_abs:.3f}",f"{loc_B_abs/loc_A_abs:.3f}"],
                 [f"{loc_A_rmse:.3f}", f"{loc_B_rmse:.3f}", f"{loc_B_rmse/loc_A_rmse:.3f}"]
             ]
+            if norm_type == "standard" or t_name == "log_std":
+                # ligne RE_A vide
+                    row_labels.pop(0)
+                    cell_text.pop(0)
+                    ax1.set_yscale("log")
+                
             col_labels = ['Scheme A','Scheme B',"Ratio B/A "]
             table = ax2.table(cellText=cell_text,
                               rowLabels=row_labels,
                               colLabels=col_labels,
                               loc='center')
+            table.get_celld()[(0,0)]._text.set_color('red')   # "Scheme A"
+            table.get_celld()[(0,1)]._text.set_color('blue')  # "Scheme B"
             
+            vmin, vmax = 0, 2       # par ex. 0 à 2
+            norm = mpl.colors.TwoSlopeNorm(vmin=vmin, vcenter=1, vmax=vmax)
+            cmap = plt.cm.coolwarm   # ou 'RdYlBu', 'bwr', 'seismic', etc.
+
             ratios = [loc_B_rea/loc_A_rea,
                     loc_B_abs/loc_A_abs,
-                    loc_B_rmse/loc_A_rmse
-                    ]
-            for r in range(len(ratios)):
-                if ratios[r] > 1.0:
-                    # bleu si >1
-                    table[(r+1,2)].set_facecolor('#fb9a99')  #fb9a99 bleu clair
-                elif ratios[r] < 1.0:
-                    # rouge si <1
-                    table[(r+1,2)].set_facecolor('#a6cee3')  # rouge clair
-                else:
-                    # neutre si =1
-                    table[(r+1,2)].set_facecolor('white')
+                    loc_B_rmse/loc_A_rmse]
+            if norm_type == "standard" or t_name == "log_std":
+                ratios.pop(0)  # on retire le ratio correspondant à la ligne supprimée
+
+
+            for r, ratio in enumerate(ratios):
+                # conversion ratio → couleur
+                color = cmap(norm(ratio))
+                table[(r+1, 2)].set_facecolor(color)
+            
             table.auto_set_font_size(False)
             table.set_fontsize(10)
             table.scale(1.5,2.0)
