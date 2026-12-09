@@ -27,13 +27,20 @@ Automated_Reduced/
 │   └── jobs/              # SLURM job script
 ├── postpro/
 │   ├── database/          # Database analysis (heatmaps, bar plots, Pearson, profiles...)
-│   ├── GA/                # Fitness history of a GA run
-│   └── article2/          # Article 2 analysis (fitness comparison, species proportion...)
-├── notebook/              # Visualisation notebooks (article1/: notebooks + data of article 1)
+│   └── GA/                # Fitness history of a GA run
+├── notebook/              # Visualisation notebooks
+├── article/               # Scripts, data and figures of the Combustion and Flame 2026 article (see article/README.md)
 └── requirements.txt
 ```
 
 All scripts are meant to be run from the repository root.
+
+To reproduce the figures of *On the role of error metrics in the assessment of chemical kinetic
+mechanisms* (Combustion and Flame, 2026), see [`article/README.md`](article/README.md):
+
+```bash
+python article/make_figures.py
+```
 
 ---
 
@@ -139,7 +146,7 @@ To add an optimisation, add one entry to `CONFIGS`.
 | `RELATIVE`, `RELATIVE_LOG` | Relative error, all weights = 1 | STEC_B | |
 | `BROOKESIA_MEAN`, `BROOKESIA_MAX` | Brookesia (maximised) | reduced | Luc cases, 3500 gen |
 | `ORCH`, `ORCH_LOG`, `ORCH_COEF1`, `ORCH_COEF1_LOG` | ORCh | reduced | Luc cases, 4000 gen |
-| `ABS_A/B`, `RE_A/B`, `OS_A/B` | EEM ABS / RE / OPTISMOKE | A = reduced, B = STEC_B | Article 2 |
+| `ABS_A/B`, `RE_A/B`, `OS_A/B` | EEM ABS / RE / OPTISMOKE | A = reduced, B = STEC_B | [article](article/README.md) |
 | `TEST` | AED_ML | reduced | 10 individuals, 10 generations |
 
 ### Parameters
