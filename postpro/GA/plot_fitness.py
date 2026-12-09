@@ -7,7 +7,7 @@ matplotlib.use("Agg")  # Backend pour génération sans GUI
 import matplotlib.pyplot as plt
 from matplotlib.ticker import ScalarFormatter
 import sys
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'src')))
 
 from Fitness.AED import Calculate_AED # type 1
 from Fitness.AED_ML import Calculate_AED_ML# type 1
