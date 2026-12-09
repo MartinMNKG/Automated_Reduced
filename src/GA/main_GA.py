@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 from GA.Tools import get_factor_dim_ln, rxns_yaml_arr_list2_ln,make_dir, write_yaml
 from Database.Tools_0D import Sim0D,Processing_0D_ref,Processing_0D_data
 from Fitness.EEM import RE,RE_A,ABS,RMSE,IE
+from Fitness.OPTISMOKE import OPTISMOKE
 
 
 def Launch_GA(
@@ -43,12 +44,23 @@ def Launch_GA(
     cxpb,
     mutpb,
     type_fit : str,
-    Restart : bool
+    Restart : bool, 
+    seed = 1234
     ) : 
     
     comm = MPI.COMM_WORLD
     rank = comm.Get_rank()
     size = comm.Get_size()
+    
+    # Seed deterministically for each MPI rank
+    global_seed = seed
+    local_seed = global_seed + rank
+
+    random.seed(local_seed)
+    np.random.seed(local_seed)
+
+    if rank == 0:
+        print(f"[GA] Global seed = {global_seed}")
 
 
     main_path = os.getcwd()
@@ -64,7 +76,7 @@ def Launch_GA(
     Detailed_gas = ct.Solution(Detailed_file)
     Reduced_gas = ct.Solution(Reduced_file)
     
-    special_fit = (ABS,RE,RE_A,RMSE,IE) ### For input gestion only (EEM fitness type)
+    special_fit = (ABS,RE,RE_A,RMSE,IE,OPTISMOKE) ### For input gestion only (EEM fitness type)
 
 
     if rank == 0 : 
@@ -206,13 +218,17 @@ def Launch_GA(
 
     if Restart == False : # Launch classic 
         ind_start = 1 
-        population = toolbox.population(n=pop_size -1)
-        special_inidivual = creator.Individual(init_value_factor) # Add Reduced as an individual
-        population.append(special_inidivual)
+        if rank == 0 : 
+            population = toolbox.population(n=pop_size -1)
+            special_inidivual = creator.Individual(init_value_factor) # Add Reduced as an individual
+            population.append(special_inidivual)
+            with open(os.path.join(dir,"hist",f"population_0.pkl"), "wb") as f:
+                pickle.dump(population, f) # Dump population if restart needed 
+        else  : 
+            population = None 
+        population = comm.bcast(population, root=0)
         
-        
-        with open(os.path.join(dir,"hist",f"population_0.pkl"), "wb") as f:
-            pickle.dump(population, f) # Dump population if restart needed 
+
         mpi_evaluate(population,0)
 
         comm.barrier()
